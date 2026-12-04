@@ -553,7 +553,7 @@ setInterval(lmsNotifSync, 30000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) lmsNotifSync(); });
 
 /* ---------- LPJ UKT: uang masuk UKT dari LMS dijadikan Laporan Pertanggungjawaban (PDF) ---------- */
-LM.lj = { dari: '', sampai: '', jenis: '__ukt' };
+LM.lj = { dari: '', sampai: '', jenis: '' };
 const lUktRe = /ukt|spp/i;
 const lJenisCocok = t => !LM.lj.jenis || (LM.lj.jenis === '__ukt' ? lUktRe.test((t && t.jenis) || '') : ((t && t.jenis) || '') === LM.lj.jenis);
 const lLjJenisLbl = () => LM.lj.jenis === '__ukt' ? 'UKT / SPP' : !LM.lj.jenis ? 'Seluruh Jenis Tagihan' : LM.lj.jenis;
@@ -570,8 +570,9 @@ function lKeLpj() {
 }
 function lLjData() {
   const d = LM.d, j = lLjRange();
-  const rows = lMasuk(j.dari, j.sampai).map(p => ({ p, t: d.tById.get(p.tagihan_id) || {}, m: d.mById.get(p.user_id) }))
-    .filter(x => lJenisCocok(x.t))
+  const semua = lMasuk(j.dari, j.sampai).map(p => ({ p, t: d.tById.get(p.tagihan_id) || {}, m: d.mById.get(p.user_id) }));
+  const lain = {}; semua.filter(x => !lJenisCocok(x.t)).forEach(x => { const k = x.t.jenis || 'Tanpa tagihan'; (lain[k] = lain[k] || { a: 0, n: 0 }); lain[k].a += x.p.nominal; lain[k].n++; });
+  const rows = semua.filter(x => lJenisCocok(x.t))
     .sort((a, b) => lDay(a.p.tanggal).localeCompare(lDay(b.p.tanggal)) || String((a.m && a.m.npm) || a.t.npm || '').localeCompare(String((b.m && b.m.npm) || b.t.npm || '')));
   const total = rows.reduce((a, x) => a + x.p.nominal, 0);
   const agg = f => { const o = {}; rows.forEach(x => { const k = f(x) || 'Lainnya'; (o[k] = o[k] || { a: 0, n: 0 }); o[k].a += x.p.nominal; o[k].n++; }); return Object.entries(o).sort((a, b) => b[1].a - a[1].a); };
@@ -584,7 +585,7 @@ function lLjData() {
   const piutang = T.reduce((s, t) => s + Math.max(t.sisa || 0, 0), 0);
   const tunggu = d.pembayaran.filter(p => p.status === 'menunggu' && lJenisCocok(d.tById.get(p.tagihan_id)));
   return {
-    j, rows, total, wk, byWaktu, jatuh, piutang, tunggu,
+    j, rows, total, wk, byWaktu, jatuh, piutang, tunggu, lain: Object.entries(lain).sort((a, b) => b[1].a - a[1].a),
     payers: new Set(rows.map(x => x.p.user_id)).size,
     byMetode: agg(x => x.p.metode), byJenis: agg(x => x.t.jenis), byProdi: agg(x => x.m ? x.m.prodi : 'Arsip / tanpa akun'),
     tanpaBukti: rows.filter(x => !lBuktiUrl(x.p, x.t)).length,
@@ -606,7 +607,9 @@ function lRefLpj() { const e = $('lmsJ'); if (e) e.innerHTML = lRowsLpj(); }
 function lRowsLpj() {
   const D = lLjData(), { j, rows } = D, ok = rows.length > 0;
   const K = [['Total penerimaan', Rp(D.total), `${fmtD(j.dari)} – ${fmtD(j.sampai)}`, 'new'], ['Jumlah transaksi', rows.length, `${D.payers} mahasiswa`, 'list'], ['Tagihan jatuh tempo periode', Rp(D.jatuh), 'sesuai bulan tagihan di LMS', 'audit'], ['Piutang saat ini', Rp(D.piutang), 'sisa tagihan jenis terpilih', 'rep']];
-  const ban = (D.tunggu.length ? `<div class=ban>${SV.x}<div><b>${D.tunggu.length} pembayaran (${Rp(D.tunggu.reduce((a, p) => a + p.nominal, 0))}) masih menunggu verifikasi</b><div>Belum dihitung di LPJ. Verifikasi dulu di LMS bila perlu dimasukkan.</div></div></div>` : '')
+  const lainT = D.lain.reduce((a, [, v]) => a + v.a, 0), lainN = D.lain.reduce((a, [, v]) => a + v.n, 0);
+  const ban = (D.lain.length ? `<div class=ban>${SV.x}<div><b>Ada uang masuk ${Rp(lainT)} (${lainN} transaksi) pada jenis tagihan lain yang tidak ikut dihitung</b><div>${D.lain.map(([k, v]) => `${esc(k)} ${Rp(v.a)}`).join(' · ')}. Ubah pilihan <b>Jenis tagihan</b> di atas bila ingin memasukkannya.</div></div></div>` : '')
+    + (D.tunggu.length ? `<div class=ban>${SV.x}<div><b>${D.tunggu.length} pembayaran (${Rp(D.tunggu.reduce((a, p) => a + p.nominal, 0))}) masih menunggu verifikasi</b><div>Belum dihitung di LPJ. Verifikasi dulu di LMS bila perlu dimasukkan.</div></div></div>` : '')
     + (ok && D.tanpaBukti ? `<div class=ban>${SV.x}<div><b>${D.tanpaBukti} transaksi tanpa bukti bayar di LMS</b><div>Tetap masuk LPJ, ditandai pada kolom keterangan.</div></div></div>` : '');
   const tb = (jdl, E, f) => `<div class=box><h4>${jdl}</h4><div class=tw><table class=lmt><tr><th>Uraian</th><th class=n>Transaksi</th><th class=n>Nominal</th></tr>${E.map(([k, v]) => `<tr><td>${f ? f(k) : esc(k)}</td><td class=n>${v.n}</td><td class=n>${Rp(v.a)}</td></tr>`).join('')}</table></div></div>`;
   const wf = k => D.wk === 'hari' ? esc(fmtD(k)) : esc(mLabel(k));

@@ -631,7 +631,7 @@ function lPaginate(secs, hd) {
   m.style.cssText = 'position:absolute;left:-10000px;top:0;height:auto;visibility:hidden;overflow:visible';
   document.body.appendChild(m);
   const cs = getComputedStyle(m), padT = parseFloat(cs.paddingTop) || 0, padB = parseFloat(cs.paddingBottom) || 0;
-  const avail = 297 * 96 / 25.4 - padT - padB - 14;
+  const avail = 210 * 96 / 25.4 - padT - padB - 14;
   const html = (s, title, rows) => `<h3>${title}</h3><table class="${s.cls || ''}">${s.head || ''}${rows.join('')}</table>`;
   m.innerHTML = hd; const hH = m.offsetHeight - padT - padB;
   const pages = []; let cur = [], used = hH;
@@ -686,20 +686,20 @@ function lLpjView() {
         .concat(`<tr><th colspan=6 align=right>Total</th><th align=right>${Rp(D.total)}</th><th></th></tr>`) }
   ];
   const PVCSS = `<style>
-.pg.pa{position:relative;box-sizing:border-box;width:210mm;max-width:none;height:297mm;min-height:0;padding:18mm 16mm;margin:0 auto 10px;overflow:hidden}
+.pg.pa{position:relative;box-sizing:border-box;width:297mm;max-width:none;height:210mm;min-height:0;padding:14mm 16mm;margin:0 auto 10px;overflow:hidden}
 .pg.pa table{width:100%;border-collapse:collapse}.pg.pa td,.pg.pa th{padding:4px 6px}.pg.pa tr{page-break-inside:avoid}
 .pg.pa h3{margin:14px 0 6px}.pg.pa table.rc td,.pg.pa table.rc th{font-size:11px;padding:3px 4px}
-.pg.pa .pn{position:absolute;left:0;right:0;bottom:8mm;text-align:center;font-size:11px;color:#555}
-.pg.pa .sg td{height:42mm;vertical-align:top;padding:8px 10px}
-@page{size:A4;margin:0}
-@media print{.pg.pa{margin:0;height:296mm;page-break-after:always;break-after:page;overflow:hidden}.pg.pa:last-child{page-break-after:auto;break-after:auto}}
+.pg.pa .pn{position:absolute;left:0;right:0;bottom:5mm;text-align:center;font-size:11px;color:#555}
+.pg.pa .sg td{height:40mm;vertical-align:top;padding:8px 10px}
+@page{size:A4 landscape;margin:0}
+@media print{.pg.pa{margin:0;height:209mm;page-break-after:always;break-after:page;overflow:hidden}.pg.pa:last-child{page-break-after:auto;break-after:auto}}
 </style>`;
   $('pv').innerHTML = PVCSS;
   const body = lPaginate(secs, hd);
   const N = body.length + 2, pn = i => `<div class=pn>Halaman ${i} dari ${N}</div>`;
   $('pv').innerHTML = `${PVCSS}
 <div class=tb><button class=btn onclick="print()">Unduh / Cetak PDF</button><button class="btn o" onclick="$('pv').style.display='none'">Tutup</button> <small>Pilih "Simpan sebagai PDF" pada dialog cetak.</small></div>
-<div class="pg pa" style="text-align:center"><img src="${LOGO}" style="width:140px;max-height:none;margin:60px auto 30px"><h3>STIE KRAKATAU</h3><h1>LAPORAN PERTANGGUNGJAWABAN (LPJ)</h1><h2>Penerimaan ${esc(jl)} Mahasiswa</h2><p>Periode: ${per}</p><p>Nomor: ${no}</p><p>Tahun Anggaran ${yb}</p></div>
+<div class="pg pa" style="text-align:center"><img src="${LOGO}" style="width:140px;max-height:none;margin:20px auto 20px"><h3>STIE KRAKATAU</h3><h1>LAPORAN PERTANGGUNGJAWABAN (LPJ)</h1><h2>Penerimaan ${esc(jl)} Mahasiswa</h2><p>Periode: ${per}</p><p>Nomor: ${no}</p><p>Tahun Anggaran ${yb}</p></div>
 ${body.map((h, i) => `<div class="pg pa">${hd}${h}${pn(i + 2)}</div>`).join('')}
 <div class="pg pa">${hd}<h3>Pengesahan</h3><p>Dibuat di Bandar Lampung, ${new Date().toLocaleDateString('id-ID', { dateStyle: 'long' })}</p><table class=sg style="text-align:center"><tr><td>Bendahara<br><br><br><br><br>${esc(bend)}</td><td>Pimpinan<br><br><br><br><br>${esc(pim)}</td></tr></table>${pn(N)}</div>`;
   $('pv').style.display = 'block';

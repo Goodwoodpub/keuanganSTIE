@@ -687,8 +687,8 @@ function lLpjView() {
   ];
   const PVCSS = `<style>
 .pg.pa{position:relative;box-sizing:border-box;width:297mm;max-width:none;height:210mm;min-height:0;padding:14mm 16mm;margin:0 auto 10px;overflow:hidden}
-.pg.pa table{width:100%;border-collapse:collapse}.pg.pa td,.pg.pa th{padding:4px 6px}.pg.pa tr{page-break-inside:avoid}
-.pg.pa h3{margin:14px 0 6px}.pg.pa table.rc td,.pg.pa table.rc th{font-size:11px;padding:3px 4px}
+.pg.pa{font-size:14px}.pg.pa .hd{font-size:13px}.pg.pa th{font-size:12px}.pg.pa table{width:100%;border-collapse:collapse}.pg.pa td,.pg.pa th{padding:4px 6px}.pg.pa tr{page-break-inside:avoid}
+.pg.pa h3{margin:14px 0 6px}.pg.pa table.rc td,.pg.pa table.rc th{font-size:12px;padding:3px 4px}
 .pg.pa .pn{position:absolute;left:0;right:0;bottom:5mm;text-align:center;font-size:11px;color:#555}
 .pg.pa.cv{display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center}.pg.pa.cv h1,.pg.pa.cv h2,.pg.pa.cv h3,.pg.pa.cv p{margin:0 0 14px;text-align:center}.pg.pa.cv h3{font-size:22px}.pg.pa.cv h1{font-size:30px}.pg.pa.cv h2{font-size:26px}.pg.pa.cv p{font-size:17px;margin-bottom:10px}
 .pg.pa .sg td{height:40mm;vertical-align:top;padding:8px 10px}

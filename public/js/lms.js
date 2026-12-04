@@ -121,8 +121,8 @@ function mhsv() {
   if (!LM.d) return lmsErr();
   const d = LM.d, tab = (k, t) => `<button class="${LM.tab == k ? 'on' : ''}" onclick="LM.tab='${k}';draw()">${t}</button>`;
   const info = `<div class=box style="padding:14px 18px"><div class=lh style="margin:0;align-items:center"><div><b>Terhubung ke LMS</b><small class=mu style="display:block">Data diperbarui ${new Date(d.diambil).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })}${d.usang ? ' · <span style="color:var(--red)">LMS sedang tidak dapat dihubungi, menampilkan data terakhir</span>' : ''}. Verifikasi pembayaran tetap dilakukan di LMS.</small></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn o" id=lmsBtn onclick="lmsLoad(true)">Muat Ulang Data</button>${d.lms_url ? `<a class="btn o" href="${esc(d.lms_url)}/kelola-tagihan" target=_blank rel=noopener>Buka LMS</a>` : ''}</div></div></div>`;
-  return info + `<div class=tabs style="display:inline-flex;margin:4px 0 14px">${tab('ring', 'Ringkasan')}${tab('mhs', 'Status Mahasiswa')}${tab('bulan', 'Cek Per Bulan')}${tab('masuk', 'Uang Masuk')}${tab('bukti', 'Bukti Bayar' + ((n => n ? ` <span class=tbn>${n}</span>` : '')(lBukti().filter(x => x.st == 'menunggu').length)))}</div>`
-    + (LM.tab == 'mhs' ? lTabMhs() : LM.tab == 'bulan' ? lTabBulan() : LM.tab == 'masuk' ? lTabMasuk() : LM.tab == 'bukti' ? lTabBukti() : lTabRing());
+  return info + `<div class=tabs style="display:inline-flex;margin:4px 0 14px">${tab('ring', 'Ringkasan')}${tab('mhs', 'Status Mahasiswa')}${tab('bulan', 'Cek Per Bulan')}${tab('masuk', 'Uang Masuk')}${tab('lpj', 'LPJ UKT')}${tab('bukti', 'Bukti Bayar' + ((n => n ? ` <span class=tbn>${n}</span>` : '')(lBukti().filter(x => x.st == 'menunggu').length)))}</div>`
+    + (LM.tab == 'mhs' ? lTabMhs() : LM.tab == 'bulan' ? lTabBulan() : LM.tab == 'masuk' ? lTabMasuk() : LM.tab == 'lpj' ? lTabLpj() : LM.tab == 'bukti' ? lTabBukti() : lTabRing());
 }
 
 function lmsErr() {
@@ -217,7 +217,7 @@ function lRowsMasuk() {
   const tot = L.reduce((a, x) => a + x.p.nominal, 0), mt = {}; L.forEach(x => { const k = x.p.metode || 'Lainnya'; mt[k] = (mt[k] || 0) + x.p.nominal; });
   return `<div class=kpis style="margin-top:16px">${[['Total uang masuk', Rp(tot), all ? 'semua tanggal' : `${fmtD(LM.dari)} – ${fmtD(LM.sampai)}`, 'new'], ['Jumlah transaksi', L.length, `${new Set(L.map(x => x.p.user_id)).size} pembayar`, 'list'], ['Rata-rata per transaksi', Rp(L.length ? Math.round(tot / L.length) : 0), 'pembayaran tervalidasi', 'rep']].map(([a, b, c, k]) => `<div class=kpi><div class=kh><span>${a}</span><i class=ci>${IC[k]}</i></div><b>${b}</b><small>${c}</small></div>`).join('')}</div>
   ${Object.keys(mt).length ? `<div class=mu style="margin:4px 0 10px;font-size:13px">Per metode: ${Object.entries(mt).sort((a, b) => b[1] - a[1]).map(([k, a]) => `<b>${esc(k)}</b> ${Rp(a)}`).join(' · ')}</div>` : ''}
-  <div class=lh style="margin:6px 0 8px;justify-content:flex-end"><button class="btn o" onclick="lCsvMasuk()" ${L.length ? '' : 'disabled'}>Ekspor Excel (CSV)</button></div>
+  <div class=lh style="margin:6px 0 8px;justify-content:flex-end;gap:8px;flex-wrap:wrap"><button class="btn o" onclick="lCsvMasuk()" ${L.length ? '' : 'disabled'}>Ekspor Excel (CSV)</button><button class="btn" onclick="lKeLpj()" ${L.length ? '' : 'disabled'}>Buat LPJ UKT dari rentang ini</button></div>
   <div class=tw><table class=lmt><tr><th>Tanggal</th><th>Mahasiswa</th><th>Tagihan</th><th class=hm>Metode</th><th class=n>Nominal</th><th>Bukti</th><th></th></tr>${L.map(({ p, t, m }) => `<tr ${m ? lGo(m.id) : ''}><td style="white-space:nowrap">${lTgl(p.tanggal)}</td><td>${m ? `<b>${esc(m.nama)}</b><small>${esc(m.npm || '-')}</small>` : `<b>${esc(t.nama || '-')}</b><small>${esc(t.npm || '')} · arsip/tanpa akun</small>`}</td><td>${esc(t.jenis || '-')}<small>${t.jenis && lBlnT(t) ? 'Bulan ' + esc(mLabel(lBlnT(t))) : esc(t.periode_label || '')}${(p.ke || 1) > 1 ? ' · pembayaran ke-' + p.ke : ''}</small></td><td class=hm>${esc(p.metode || '-')}${p.dari_keuangan ? '<small>dicatat manual</small>' : ''}</td><td class=n>${Rp(p.nominal)}</td><td style="white-space:nowrap">${lAksiBukti(p, t, 1)}</td>${m ? lChev() : '<td></td>'}</tr>`).join('') || '<tr><td colspan=7>Belum ada uang masuk pada rentang ini.</td></tr>'}${L.length ? `<tr class=trt><td colspan=4>Total</td><td class=n>${Rp(tot)}</td><td></td><td></td></tr>` : ''}</table></div>`;
 }
 
@@ -551,3 +551,92 @@ async function lmsNotifSync() {
 window.afterBoot = () => { setTimeout(lmsNotifSync, 1500); };
 setInterval(lmsNotifSync, 30000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) lmsNotifSync(); });
+
+/* ---------- LPJ UKT: uang masuk UKT dari LMS dijadikan Laporan Pertanggungjawaban (PDF) ---------- */
+LM.lj = { dari: '', sampai: '', jenis: '__ukt' };
+const lUktRe = /ukt|spp/i;
+const lJenisCocok = t => !LM.lj.jenis || (LM.lj.jenis === '__ukt' ? lUktRe.test((t && t.jenis) || '') : ((t && t.jenis) || '') === LM.lj.jenis);
+const lLjJenisLbl = () => LM.lj.jenis === '__ukt' ? 'UKT / SPP' : !LM.lj.jenis ? 'Seluruh Jenis Tagihan' : LM.lj.jenis;
+function lLjRange() {
+  const j = LM.lj, now = new Date();
+  if (!j.dari && !j.sampai) { j.dari = lIso(new Date(now.getFullYear(), now.getMonth(), 1)); j.sampai = lIso(now); }
+  return j;
+}
+/* Dari tab Uang Masuk: bawa rentang tanggal yang sedang dilihat */
+function lKeLpj() {
+  const now = new Date();
+  LM.lj.dari = LM.sampai === '0' ? '2000-01-01' : LM.dari; LM.lj.sampai = LM.sampai === '0' ? lIso(now) : LM.sampai;
+  LM.tab = 'lpj'; draw(); scrollTo({ top: 0, behavior: 'smooth' });
+}
+function lLjData() {
+  const d = LM.d, j = lLjRange();
+  const rows = lMasuk(j.dari, j.sampai).map(p => ({ p, t: d.tById.get(p.tagihan_id) || {}, m: d.mById.get(p.user_id) }))
+    .filter(x => lJenisCocok(x.t))
+    .sort((a, b) => lDay(a.p.tanggal).localeCompare(lDay(b.p.tanggal)) || String((a.m && a.m.npm) || a.t.npm || '').localeCompare(String((b.m && b.m.npm) || b.t.npm || '')));
+  const total = rows.reduce((a, x) => a + x.p.nominal, 0);
+  const agg = f => { const o = {}; rows.forEach(x => { const k = f(x) || 'Lainnya'; (o[k] = o[k] || { a: 0, n: 0 }); o[k].a += x.p.nominal; o[k].n++; }); return Object.entries(o).sort((a, b) => b[1].a - a[1].a); };
+  const hari = j.dari && j.sampai ? (new Date(j.sampai) - new Date(j.dari)) / 864e5 : 999, wk = hari <= 62 ? 'hari' : 'bulan';
+  const byWaktu = agg(x => wk === 'hari' ? lDay(x.p.tanggal) : lDay(x.p.tanggal).slice(0, 7)).sort((a, b) => a[0].localeCompare(b[0]));
+  // tagihan yang jatuh tempo pada periode & piutang berjalan untuk jenis terpilih
+  const T = d.tagihan.filter(lJenisCocok), m1 = j.dari.slice(0, 7), m2 = j.sampai.slice(0, 7);
+  const inR = b => !!b && (!m1 || b >= m1) && (!m2 || b <= m2);
+  const jatuh = T.reduce((s, t) => s + (t.angsuran && t.angsuran.length ? t.angsuran.filter(a => inR(lBlnA(a))).reduce((x, a) => x + a.nominal, 0) : inR(lBlnT(t)) ? t.nominal : 0), 0);
+  const piutang = T.reduce((s, t) => s + Math.max(t.sisa || 0, 0), 0);
+  const tunggu = d.pembayaran.filter(p => p.status === 'menunggu' && lJenisCocok(d.tById.get(p.tagihan_id)));
+  return {
+    j, rows, total, wk, byWaktu, jatuh, piutang, tunggu,
+    payers: new Set(rows.map(x => x.p.user_id)).size,
+    byMetode: agg(x => x.p.metode), byJenis: agg(x => x.t.jenis), byProdi: agg(x => x.m ? x.m.prodi : 'Arsip / tanpa akun'),
+    tanpaBukti: rows.filter(x => !lBuktiUrl(x.p, x.t)).length,
+  };
+}
+function lTabLpj() {
+  const d = LM.d, j = lLjRange(), now = new Date(), y = now.getFullYear(), mo = now.getMonth();
+  const jenisAll = [...new Set(d.tagihan.map(t => t.jenis).filter(Boolean))].sort();
+  const pre = [['Bulan ini', lIso(new Date(y, mo, 1)), lIso(now)], ['Bulan lalu', lIso(new Date(y, mo - 1, 1)), lIso(new Date(y, mo, 0))], ['Tahun ini', y + '-01-01', lIso(now)]];
+  return `<div class=box><div class=g2 style="margin-top:0;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">
+    <div><label>Dari tanggal</label><input type=date value="${j.dari}" onchange="LM.lj.dari=this.value;lRefLpj()"></div>
+    <div><label>Sampai tanggal</label><input type=date value="${j.sampai}" onchange="LM.lj.sampai=this.value;lRefLpj()"></div>
+    <div><label>Jenis tagihan</label><select onchange="LM.lj.jenis=this.value;lRefLpj()"><option value="__ukt" ${LM.lj.jenis === '__ukt' ? 'selected' : ''}>UKT / SPP (otomatis)</option><option value="" ${LM.lj.jenis === '' ? 'selected' : ''}>Semua jenis tagihan</option>${jenisAll.map(x => `<option value="${esc(x)}" ${x === LM.lj.jenis ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></div></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">${pre.map(([t, a, b]) => `<button class="btn o" onclick="LM.lj.dari='${a}';LM.lj.sampai='${b}';draw()">${t}</button>`).join('')}</div>
+  <small class=mu style="display:block;margin-top:10px">LPJ UKT memuat seluruh <b>uang masuk yang sudah divalidasi di LMS</b> pada rentang tanggal terpilih. Pembayaran yang masih menunggu verifikasi tidak ikut dihitung.</small>
+  <div id=lmsJ>${lRowsLpj()}</div></div>`;
+}
+function lRefLpj() { const e = $('lmsJ'); if (e) e.innerHTML = lRowsLpj(); }
+function lRowsLpj() {
+  const D = lLjData(), { j, rows } = D, ok = rows.length > 0;
+  const K = [['Total penerimaan', Rp(D.total), `${fmtD(j.dari)} – ${fmtD(j.sampai)}`, 'new'], ['Jumlah transaksi', rows.length, `${D.payers} mahasiswa`, 'list'], ['Tagihan jatuh tempo periode', Rp(D.jatuh), 'sesuai bulan tagihan di LMS', 'audit'], ['Piutang saat ini', Rp(D.piutang), 'sisa tagihan jenis terpilih', 'rep']];
+  const ban = (D.tunggu.length ? `<div class=ban>${SV.x}<div><b>${D.tunggu.length} pembayaran (${Rp(D.tunggu.reduce((a, p) => a + p.nominal, 0))}) masih menunggu verifikasi</b><div>Belum dihitung di LPJ. Verifikasi dulu di LMS bila perlu dimasukkan.</div></div></div>` : '')
+    + (ok && D.tanpaBukti ? `<div class=ban>${SV.x}<div><b>${D.tanpaBukti} transaksi tanpa bukti bayar di LMS</b><div>Tetap masuk LPJ, ditandai pada kolom keterangan.</div></div></div>` : '');
+  const tb = (jdl, E, f) => `<div class=box><h4>${jdl}</h4><div class=tw><table class=lmt><tr><th>Uraian</th><th class=n>Transaksi</th><th class=n>Nominal</th></tr>${E.map(([k, v]) => `<tr><td>${f ? f(k) : esc(k)}</td><td class=n>${v.n}</td><td class=n>${Rp(v.a)}</td></tr>`).join('')}</table></div></div>`;
+  const wf = k => D.wk === 'hari' ? esc(fmtD(k)) : esc(mLabel(k));
+  return `<div class=kpis style="margin-top:16px">${K.map(([a, b, c, k]) => `<div class=kpi><div class=kh><span>${a}</span><i class=ci>${IC[k]}</i></div><b>${b}</b><small>${c}</small></div>`).join('')}</div>${ban}
+  <div class=lh style="margin:6px 0 12px;justify-content:flex-end;gap:8px;flex-wrap:wrap"><button class="btn o" onclick="lCsvLpj()" ${ok ? '' : 'disabled'}>Ekspor Excel (CSV)</button><button class="btn" onclick="lLpjView()" ${ok ? '' : 'disabled'}>Generate LPJ ${esc(lLjJenisLbl())} (PDF)</button></div>
+  ${ok ? `<div class=g2b>${tb('Per metode pembayaran', D.byMetode)}${tb('Per program studi', D.byProdi)}</div>${tb(D.wk === 'hari' ? 'Penerimaan per tanggal' : 'Penerimaan per bulan', D.byWaktu, wf)}
+  <div class=box><h4>Rincian penerimaan</h4><div class=tw><table class=lmt><tr><th>Tanggal</th><th>Mahasiswa</th><th>Tagihan</th><th class=hm>Metode</th><th class=n>Nominal</th></tr>${rows.slice(0, 50).map(({ p, t, m }) => `<tr><td style="white-space:nowrap">${lTgl(p.tanggal)}</td><td>${m ? `<b>${esc(m.nama)}</b><small>${esc(m.npm || '-')}</small>` : `<b>${esc(t.nama || '-')}</b><small>${esc(t.npm || '')} · arsip/tanpa akun</small>`}</td><td>${esc(t.jenis || '-')}<small>${esc(t.periode_label || '')}${(p.ke || 1) > 1 ? ' · pembayaran ke-' + p.ke : ''}</small></td><td class=hm>${esc(p.metode || '-')}</td><td class=n>${Rp(p.nominal)}</td></tr>`).join('')}<tr class=trt><td colspan=4>Total ${rows.length} transaksi</td><td class=n>${Rp(D.total)}</td></tr></table></div>${rows.length > 50 ? `<small class=mu style="display:block;margin-top:8px">Menampilkan 50 dari ${rows.length} transaksi. Seluruh transaksi dimuat di PDF.</small>` : ''}</div>`
+  : `<div class=box><div class=empty>${IC.lpjm}<b>Belum ada uang masuk ${esc(lLjJenisLbl())}</b><small>Ubah rentang tanggal atau jenis tagihan.</small></div></div>`}`;
+}
+function lCsvLpj() {
+  const D = lLjData();
+  lCsv('lpj-' + lLjJenisLbl().replace(/[^\w]+/g, '-').toLowerCase() + '-' + D.j.dari + '_' + D.j.sampai + '.csv', ['No', 'Tanggal', 'NPM', 'Nama', 'Prodi', 'Angkatan', 'Jenis tagihan', 'Periode', 'No. invoice', 'Pembayaran ke', 'Metode', 'Nominal', 'Keterangan'],
+    D.rows.map(({ p, t, m }, i) => [i + 1, lDay(p.tanggal), m ? m.npm : t.npm, m ? m.nama : t.nama, m ? m.prodi : '', m && m.angkatan ? '20' + m.angkatan : '', t.jenis, t.periode_label, t.nomor_invoice, p.ke || 1, p.metode, p.nominal, [p.dari_keuangan ? 'dicatat manual' : '', lBuktiUrl(p, t) ? '' : 'tanpa bukti'].filter(Boolean).join('; ')]));
+}
+function lLpjView() {
+  const D = lLjData(), { j, rows } = D; if (!rows.length) return;
+  const jl = lLjJenisLbl(), a = j.dari.slice(0, 7), b = j.sampai.slice(0, 7), ya = a.slice(0, 4), yb = b.slice(0, 4);
+  const no = `LPJ-UKT/${a === b ? ya + '/' + a.slice(5) : ya === yb ? ya + '/' + a.slice(5) + '-' + b.slice(5) : ya + '-' + yb}`;
+  const per = j.dari === j.sampai ? fmtD(j.dari) : `${fmtD(j.dari)} s.d. ${fmtD(j.sampai)}`;
+  const bend = (S.users.find(u => u.u === S.me && u.role === 'Bendahara') || S.users.find(u => u.role === 'Bendahara') || {}).name || '(................)';
+  const pim = (S.users.find(u => u.role === 'Admin') || {}).name || '(................)';
+  const hd = `<div class=hd><img src="${LOGO}" style="height:30px;width:auto;margin:0 8px 0 0;display:inline-block;vertical-align:middle"><b>STIE KRAKATAU</b> — LPJ Penerimaan ${esc(jl)} · ${no}</div>`;
+  const wf = k => D.wk === 'hari' ? esc(fmtD(k)) : esc(mLabel(k));
+  const tbl = (jdl, E, f) => `<h3>${jdl}</h3><table><tr><th>Uraian</th><th>Transaksi</th><th>Nominal</th><th>%</th></tr>${E.map(([k, v]) => `<tr><td>${f ? f(k) : esc(k)}</td><td align=right>${v.n}</td><td align=right>${Rp(v.a)}</td><td align=right>${D.total ? Math.round(v.a / D.total * 100) : 0}%</td></tr>`).join('')}<tr><th>Total</th><th align=right>${rows.length}</th><th align=right>${Rp(D.total)}</th><th></th></tr></table>`;
+  $('pv').innerHTML = `<style>.pg table{width:100%;border-collapse:collapse}.pg td,.pg th{padding:4px 6px}.pg thead{display:table-header-group}.pg tr{page-break-inside:avoid}@media print{.pg.lg{padding:6mm 4mm}}</style>
+<div class=tb><button class=btn onclick="print()">Unduh / Cetak PDF</button><button class="btn o" onclick="$('pv').style.display='none'">Tutup</button> <small>Pilih "Simpan sebagai PDF" pada dialog cetak.</small></div>
+<div class=pg style="text-align:center"><img src="${LOGO}" style="width:140px;max-height:none;margin:30px auto"><h3>STIE KRAKATAU</h3><h1>LAPORAN PERTANGGUNGJAWABAN (LPJ)</h1><h2>Penerimaan ${esc(jl)} Mahasiswa</h2><p>Periode: ${per}</p><p>Nomor: ${no}</p><p>Tahun Anggaran ${yb}</p></div>
+<div class=pg>${hd}<h3>Ringkasan Penerimaan</h3><table><tr><td>Jenis penerimaan</td><td>${esc(jl)}</td></tr><tr><td>Periode</td><td>${per}</td></tr><tr><td>Sumber data</td><td>LMS STIE Krakatau (pembayaran berstatus valid)</td></tr><tr><td>Jumlah transaksi</td><td align=right>${rows.length}</td></tr><tr><td>Jumlah mahasiswa membayar</td><td align=right>${D.payers}</td></tr><tr><td><b>Total penerimaan</b></td><td align=right><b>${Rp(D.total)}</b></td></tr><tr><td>Tagihan jatuh tempo pada periode</td><td align=right>${Rp(D.jatuh)}</td></tr><tr><td>Piutang berjalan (sisa tagihan)</td><td align=right>${Rp(D.piutang)}</td></tr><tr><td>Transaksi dengan bukti bayar di LMS</td><td align=right>${rows.length - D.tanpaBukti} dari ${rows.length}</td></tr></table>
+${tbl('Penerimaan per Metode Pembayaran', D.byMetode)}${tbl('Penerimaan per Jenis Tagihan', D.byJenis)}${tbl('Penerimaan per Program Studi', D.byProdi)}${tbl(D.wk === 'hari' ? 'Penerimaan per Tanggal' : 'Penerimaan per Bulan', D.byWaktu, wf)}</div>
+<div class="pg lg">${hd}<h3>Rincian Penerimaan</h3><table><thead><tr><th>No</th><th>Tanggal</th><th>NPM</th><th>Nama</th><th>Tagihan</th><th>Metode</th><th>Nominal</th><th>Ket.</th></tr></thead><tbody>${rows.map(({ p, t, m }, i) => `<tr><td>${i + 1}</td><td style="white-space:nowrap">${lDay(p.tanggal)}</td><td>${esc((m ? m.npm : t.npm) || '-')}</td><td>${esc((m ? m.nama : t.nama) || '-')}</td><td>${esc(t.jenis || '-')}${t.periode_label ? ' · ' + esc(t.periode_label) : ''}${(p.ke || 1) > 1 ? ' · ke-' + p.ke : ''}</td><td>${esc(p.metode || '-')}</td><td align=right>${Rp(p.nominal)}</td><td>${[p.dari_keuangan ? 'Manual' : '', lBuktiUrl(p, t) ? '' : 'Tanpa bukti'].filter(Boolean).join(', ')}</td></tr>`).join('')}<tr><th colspan=6 align=right>Total</th><th align=right>${Rp(D.total)}</th><th></th></tr></tbody></table></div>
+<div class=pg>${hd}<h3>Pengesahan</h3><p>Dibuat di Bandar Lampung, ${new Date().toLocaleDateString('id-ID', { dateStyle: 'long' })}</p><table style="text-align:center"><tr><td>Bendahara<br><br><br><br><br>${esc(bend)}</td><td>Pimpinan<br><br><br><br><br>${esc(pim)}</td></tr></table></div>`;
+  $('pv').style.display = 'block';
+}

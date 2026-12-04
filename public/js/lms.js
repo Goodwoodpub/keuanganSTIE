@@ -690,6 +690,7 @@ function lLpjView() {
 .pg.pa table{width:100%;border-collapse:collapse}.pg.pa td,.pg.pa th{padding:4px 6px}.pg.pa tr{page-break-inside:avoid}
 .pg.pa h3{margin:14px 0 6px}.pg.pa table.rc td,.pg.pa table.rc th{font-size:11px;padding:3px 4px}
 .pg.pa .pn{position:absolute;left:0;right:0;bottom:5mm;text-align:center;font-size:11px;color:#555}
+.pg.pa.cv{display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center}.pg.pa.cv h1,.pg.pa.cv h2,.pg.pa.cv h3,.pg.pa.cv p{margin:0 0 14px;text-align:center}.pg.pa.cv h3{font-size:22px}.pg.pa.cv h1{font-size:30px}.pg.pa.cv h2{font-size:26px}.pg.pa.cv p{font-size:17px;margin-bottom:10px}
 .pg.pa .sg td{height:40mm;vertical-align:top;padding:8px 10px}
 @page{size:A4 landscape;margin:0}
 @media print{.pg.pa{margin:0;height:209mm;page-break-after:always;break-after:page;overflow:hidden}.pg.pa:last-child{page-break-after:auto;break-after:auto}}
@@ -699,7 +700,7 @@ function lLpjView() {
   const N = body.length + 2, pn = i => `<div class=pn>Halaman ${i} dari ${N}</div>`;
   $('pv').innerHTML = `${PVCSS}
 <div class=tb><button class=btn onclick="print()">Unduh / Cetak PDF</button><button class="btn o" onclick="$('pv').style.display='none'">Tutup</button> <small>Pilih "Simpan sebagai PDF" pada dialog cetak.</small></div>
-<div class="pg pa" style="text-align:center"><img src="${LOGO}" style="width:140px;max-height:none;margin:20px auto 20px"><h3>STIE KRAKATAU</h3><h1>LAPORAN PERTANGGUNGJAWABAN (LPJ)</h1><h2>Penerimaan ${esc(jl)} Mahasiswa</h2><p>Periode: ${per}</p><p>Nomor: ${no}</p><p>Tahun Anggaran ${yb}</p></div>
+<div class="pg pa cv"><img src="${LOGO}" style="width:170px;max-height:none;margin:0 auto 22px"><h3>STIE KRAKATAU</h3><h1>LAPORAN PERTANGGUNGJAWABAN (LPJ)</h1><h2>Penerimaan ${esc(jl)} Mahasiswa</h2><p>Periode: ${per}</p><p>Nomor: ${no}</p><p>Tahun Anggaran ${yb}</p></div>
 ${body.map((h, i) => `<div class="pg pa">${hd}${h}${pn(i + 2)}</div>`).join('')}
 <div class="pg pa">${hd}<h3>Pengesahan</h3><p>Dibuat di Bandar Lampung, ${new Date().toLocaleDateString('id-ID', { dateStyle: 'long' })}</p><table class=sg style="text-align:center"><tr><td>Bendahara<br><br><br><br><br>${esc(bend)}</td><td>Pimpinan<br><br><br><br><br>${esc(pim)}</td></tr></table>${pn(N)}</div>`;
   $('pv').style.display = 'block';

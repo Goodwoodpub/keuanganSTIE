@@ -624,6 +624,37 @@ function lCsvLpj() {
   lCsv('lpj-' + lLjJenisLbl().replace(/[^\w]+/g, '-').toLowerCase() + '-' + D.j.dari + '_' + D.j.sampai + '.csv', ['No', 'Tanggal', 'NPM', 'Nama', 'Prodi', 'Angkatan', 'Jenis tagihan', 'Periode', 'No. invoice', 'Pembayaran ke', 'Metode', 'Nominal', 'Keterangan'],
     D.rows.map(({ p, t, m }, i) => [i + 1, lDay(p.tanggal), m ? m.npm : t.npm, m ? m.nama : t.nama, m ? m.prodi : '', m && m.angkatan ? '20' + m.angkatan : '', t.jenis, t.periode_label, t.nomor_invoice, p.ke || 1, p.metode, p.nominal, [p.dari_keuangan ? 'dicatat manual' : '', lBuktiUrl(p, t) ? '' : 'tanpa bukti'].filter(Boolean).join('; ')]));
 }
+// Membagi tabel LPJ ke halaman A4: tinggi tiap baris diukur, lalu diisi per halaman (header tabel diulang).
+function lPaginate(secs, hd) {
+  const m = document.createElement('div');
+  m.className = 'pg pa';
+  m.style.cssText = 'position:absolute;left:-10000px;top:0;height:auto;visibility:hidden;overflow:visible';
+  document.body.appendChild(m);
+  const cs = getComputedStyle(m), padT = parseFloat(cs.paddingTop) || 0, padB = parseFloat(cs.paddingBottom) || 0;
+  const avail = 297 * 96 / 25.4 - padT - padB - 14;
+  const html = (s, title, rows) => `<h3>${title}</h3><table class="${s.cls || ''}">${s.head || ''}${rows.join('')}</table>`;
+  m.innerHTML = hd; const hH = m.offsetHeight - padT - padB;
+  const pages = []; let cur = [], used = hH;
+  const flush = () => { pages.push(cur.join('')); cur = []; used = hH; };
+  for (const s of secs) {
+    m.innerHTML = html(s, s.title, s.rows);
+    const tb = m.querySelector('table'), top = m.getBoundingClientRect().top + padT, trs = [...tb.rows];
+    const titleH = tb.getBoundingClientRect().top - top, headH = s.head ? trs[0].getBoundingClientRect().height : 0;
+    const rowH = trs.slice(s.head ? 1 : 0).map(r => r.getBoundingClientRect().height);
+    if (s.newPage && cur.length) flush();
+    let i = 0, first = true;
+    while (i < s.rows.length) {
+      const start = i; let h = titleH + headH + 6;
+      while (i < s.rows.length && used + h + rowH[i] <= avail) { h += rowH[i]; i++; }
+      if (i === start) { if (cur.length) { flush(); continue; } h += rowH[i++]; }
+      cur.push(html(s, first ? s.title : s.title + ' (lanjutan)', s.rows.slice(start, i)));
+      used += h; first = false;
+    }
+  }
+  if (cur.length) flush();
+  m.remove();
+  return pages;
+}
 function lLpjView() {
   const D = lLjData(), { j, rows } = D; if (!rows.length) return;
   const jl = lLjJenisLbl(), a = j.dari.slice(0, 7), b = j.sampai.slice(0, 7), ya = a.slice(0, 4), yb = b.slice(0, 4);
@@ -633,13 +664,43 @@ function lLpjView() {
   const pim = (S.users.find(u => u.role === 'Admin') || {}).name || '(................)';
   const hd = `<div class=hd><img src="${LOGO}" style="height:30px;width:auto;margin:0 8px 0 0;display:inline-block;vertical-align:middle"><b>STIE KRAKATAU</b> — LPJ Penerimaan ${esc(jl)} · ${no}</div>`;
   const wf = k => D.wk === 'hari' ? esc(fmtD(k)) : esc(mLabel(k));
-  const tbl = (jdl, E, f) => `<div style="page-break-inside:avoid;break-inside:avoid"><h3>${jdl}</h3><table><tr><th>Uraian</th><th>Transaksi</th><th>Nominal</th><th>%</th></tr>${E.map(([k, v]) => `<tr><td>${f ? f(k) : esc(k)}</td><td align=right>${v.n}</td><td align=right>${Rp(v.a)}</td><td align=right>${D.total ? Math.round(v.a / D.total * 100) : 0}%</td></tr>`).join('')}<tr><th>Total</th><th align=right>${rows.length}</th><th align=right>${Rp(D.total)}</th><th></th></tr></table></div>`;
-  $('pv').innerHTML = `<style>.pg table{width:100%;border-collapse:collapse}.pg td,.pg th{padding:4px 6px}.pg thead{display:table-header-group}.pg tr{page-break-inside:avoid}.pg table.lpjw{table-layout:fixed}.pg table.lpjw>thead>tr>td,.pg table.lpjw>tbody>tr>td,.pg th.lpjh{border:0!important;padding:0!important;background:none!important;text-align:left!important;font-weight:normal!important;text-transform:none!important;vertical-align:top}.pg table.lpjw>tbody>tr{page-break-inside:auto}.pg.lpjrinci td,.pg.lpjrinci th{font-size:11px;vertical-align:top}.pg.lpjrinci th.lpjh h3{margin:0 0 8px}@media print{.pg.lpjs{padding:0 12mm;min-height:0;page-break-after:auto}.pg.lpjs+.pg{page-break-before:always}.pg.lpjs table.lpjw>thead>tr>td,.pg.lpjs th.lpjh{padding-top:8mm!important}}</style>
+  const pct = v => D.total ? Math.round(v.a / D.total * 100) : 0;
+  const sec = (title, E, f) => ({
+    title, head: '<tr><th>Uraian</th><th>Transaksi</th><th>Nominal</th><th>%</th></tr>',
+    rows: E.map(([k, v]) => `<tr><td>${f ? f(k) : esc(k)}</td><td align=right>${v.n}</td><td align=right>${Rp(v.a)}</td><td align=right>${pct(v)}%</td></tr>`)
+      .concat(`<tr><th>Total</th><th align=right>${rows.length}</th><th align=right>${Rp(D.total)}</th><th></th></tr>`)
+  });
+  const secs = [
+    { title: 'Ringkasan Penerimaan', head: '', rows: [
+      `<tr><td>Jenis penerimaan</td><td>${esc(jl)}</td></tr>`, `<tr><td>Periode</td><td>${per}</td></tr>`,
+      `<tr><td>Sumber data</td><td>LMS STIE Krakatau (pembayaran berstatus valid)</td></tr>`,
+      `<tr><td>Jumlah transaksi</td><td align=right>${rows.length}</td></tr>`, `<tr><td>Jumlah mahasiswa membayar</td><td align=right>${D.payers}</td></tr>`,
+      `<tr><td><b>Total penerimaan</b></td><td align=right><b>${Rp(D.total)}</b></td></tr>`,
+      `<tr><td>Tagihan jatuh tempo pada periode</td><td align=right>${Rp(D.jatuh)}</td></tr>`, `<tr><td>Piutang berjalan (sisa tagihan)</td><td align=right>${Rp(D.piutang)}</td></tr>`,
+      `<tr><td>Transaksi dengan bukti bayar di LMS</td><td align=right>${rows.length - D.tanpaBukti} dari ${rows.length}</td></tr>`] },
+    sec('Penerimaan per Metode Pembayaran', D.byMetode), sec('Penerimaan per Jenis Tagihan', D.byJenis), sec('Penerimaan per Program Studi', D.byProdi),
+    sec(D.wk === 'hari' ? 'Penerimaan per Tanggal' : 'Penerimaan per Bulan', D.byWaktu, wf),
+    { title: 'Rincian Penerimaan', cls: 'rc', newPage: true,
+      head: '<tr><th>No</th><th>Tanggal</th><th>NPM</th><th>Nama</th><th>Tagihan</th><th>Metode</th><th>Nominal</th><th>Ket.</th></tr>',
+      rows: rows.map(({ p, t, m }, i) => `<tr><td>${i + 1}</td><td style="white-space:nowrap">${lDay(p.tanggal)}</td><td>${esc((m ? m.npm : t.npm) || '-')}</td><td>${esc((m ? m.nama : t.nama) || '-')}</td><td>${esc(t.jenis || '-')}${t.periode_label ? ' · ' + esc(t.periode_label) : ''}${(p.ke || 1) > 1 ? ' · ke-' + p.ke : ''}</td><td>${esc(p.metode || '-')}</td><td align=right>${Rp(p.nominal)}</td><td>${[p.dari_keuangan ? 'Manual' : '', lBuktiUrl(p, t) ? '' : 'Tanpa bukti'].filter(Boolean).join(', ')}</td></tr>`)
+        .concat(`<tr><th colspan=6 align=right>Total</th><th align=right>${Rp(D.total)}</th><th></th></tr>`) }
+  ];
+  const PVCSS = `<style>
+.pg.pa{position:relative;box-sizing:border-box;width:210mm;max-width:none;height:297mm;min-height:0;padding:18mm 16mm;margin:0 auto 10px;overflow:hidden}
+.pg.pa table{width:100%;border-collapse:collapse}.pg.pa td,.pg.pa th{padding:4px 6px}.pg.pa tr{page-break-inside:avoid}
+.pg.pa h3{margin:14px 0 6px}.pg.pa table.rc td,.pg.pa table.rc th{font-size:11px;padding:3px 4px}
+.pg.pa .pn{position:absolute;left:0;right:0;bottom:8mm;text-align:center;font-size:11px;color:#555}
+.pg.pa .sg td{height:42mm;vertical-align:top;padding:8px 10px}
+@page{size:A4;margin:0}
+@media print{.pg.pa{margin:0;height:296mm;page-break-after:always;break-after:page;overflow:hidden}.pg.pa:last-child{page-break-after:auto;break-after:auto}}
+</style>`;
+  $('pv').innerHTML = PVCSS;
+  const body = lPaginate(secs, hd);
+  const N = body.length + 2, pn = i => `<div class=pn>Halaman ${i} dari ${N}</div>`;
+  $('pv').innerHTML = `${PVCSS}
 <div class=tb><button class=btn onclick="print()">Unduh / Cetak PDF</button><button class="btn o" onclick="$('pv').style.display='none'">Tutup</button> <small>Pilih "Simpan sebagai PDF" pada dialog cetak.</small></div>
-<div class=pg style="text-align:center"><img src="${LOGO}" style="width:140px;max-height:none;margin:30px auto"><h3>STIE KRAKATAU</h3><h1>LAPORAN PERTANGGUNGJAWABAN (LPJ)</h1><h2>Penerimaan ${esc(jl)} Mahasiswa</h2><p>Periode: ${per}</p><p>Nomor: ${no}</p><p>Tahun Anggaran ${yb}</p></div>
-<div class="pg lpjs"><table class=lpjw><thead><tr><td>${hd}</td></tr></thead><tbody><tr><td><h3>Ringkasan Penerimaan</h3><table><tr><td>Jenis penerimaan</td><td>${esc(jl)}</td></tr><tr><td>Periode</td><td>${per}</td></tr><tr><td>Sumber data</td><td>LMS STIE Krakatau (pembayaran berstatus valid)</td></tr><tr><td>Jumlah transaksi</td><td align=right>${rows.length}</td></tr><tr><td>Jumlah mahasiswa membayar</td><td align=right>${D.payers}</td></tr><tr><td><b>Total penerimaan</b></td><td align=right><b>${Rp(D.total)}</b></td></tr><tr><td>Tagihan jatuh tempo pada periode</td><td align=right>${Rp(D.jatuh)}</td></tr><tr><td>Piutang berjalan (sisa tagihan)</td><td align=right>${Rp(D.piutang)}</td></tr><tr><td>Transaksi dengan bukti bayar di LMS</td><td align=right>${rows.length - D.tanpaBukti} dari ${rows.length}</td></tr></table>
-${tbl('Penerimaan per Metode Pembayaran', D.byMetode)}${tbl('Penerimaan per Jenis Tagihan', D.byJenis)}${tbl('Penerimaan per Program Studi', D.byProdi)}${tbl(D.wk === 'hari' ? 'Penerimaan per Tanggal' : 'Penerimaan per Bulan', D.byWaktu, wf)}</td></tr></tbody></table></div>
-<div class="pg lpjs lpjrinci"><table style="width:100%"><thead><tr><th class=lpjh colspan=8>${hd}<h3>Rincian Penerimaan</h3></th></tr><tr><th>No</th><th>Tanggal</th><th>NPM</th><th>Nama</th><th>Tagihan</th><th>Metode</th><th>Nominal</th><th>Ket.</th></tr></thead><tbody>${rows.map(({ p, t, m }, i) => `<tr><td>${i + 1}</td><td style="white-space:nowrap">${lDay(p.tanggal)}</td><td>${esc((m ? m.npm : t.npm) || '-')}</td><td>${esc((m ? m.nama : t.nama) || '-')}</td><td>${esc(t.jenis || '-')}${t.periode_label ? ' · ' + esc(t.periode_label) : ''}${(p.ke || 1) > 1 ? ' · ke-' + p.ke : ''}</td><td>${esc(p.metode || '-')}</td><td align=right>${Rp(p.nominal)}</td><td>${[p.dari_keuangan ? 'Manual' : '', lBuktiUrl(p, t) ? '' : 'Tanpa bukti'].filter(Boolean).join(', ')}</td></tr>`).join('')}<tr><th colspan=6 align=right>Total</th><th align=right>${Rp(D.total)}</th><th></th></tr></tbody></table></div>
-<div class="pg lpjs"><table class=lpjw><thead><tr><td>${hd}</td></tr></thead><tbody><tr><td><h3>Pengesahan</h3><p>Dibuat di Bandar Lampung, ${new Date().toLocaleDateString('id-ID', { dateStyle: 'long' })}</p><table style="text-align:center"><tr><td>Bendahara<br><br><br><br><br>${esc(bend)}</td><td>Pimpinan<br><br><br><br><br>${esc(pim)}</td></tr></table></td></tr></tbody></table></div>`;
+<div class="pg pa" style="text-align:center"><img src="${LOGO}" style="width:140px;max-height:none;margin:60px auto 30px"><h3>STIE KRAKATAU</h3><h1>LAPORAN PERTANGGUNGJAWABAN (LPJ)</h1><h2>Penerimaan ${esc(jl)} Mahasiswa</h2><p>Periode: ${per}</p><p>Nomor: ${no}</p><p>Tahun Anggaran ${yb}</p></div>
+${body.map((h, i) => `<div class="pg pa">${hd}${h}${pn(i + 2)}</div>`).join('')}
+<div class="pg pa">${hd}<h3>Pengesahan</h3><p>Dibuat di Bandar Lampung, ${new Date().toLocaleDateString('id-ID', { dateStyle: 'long' })}</p><table class=sg style="text-align:center"><tr><td>Bendahara<br><br><br><br><br>${esc(bend)}</td><td>Pimpinan<br><br><br><br><br>${esc(pim)}</td></tr></table>${pn(N)}</div>`;
   $('pv').style.display = 'block';
 }

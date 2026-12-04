@@ -662,7 +662,7 @@ function lLpjView() {
   const per = j.dari === j.sampai ? fmtD(j.dari) : `${fmtD(j.dari)} s.d. ${fmtD(j.sampai)}`;
   const bend = (S.users.find(u => u.u === S.me && u.role === 'Bendahara') || S.users.find(u => u.role === 'Bendahara') || {}).name || '(................)';
   const pim = (S.users.find(u => u.role === 'Admin') || {}).name || '(................)';
-  const hd = `<div class=hd><img src="${LOGO}" style="height:30px;width:auto;margin:0 8px 0 0;display:inline-block;vertical-align:middle"><b>STIE KRAKATAU</b> — LPJ Penerimaan ${esc(jl)} · ${no}</div>`;
+  const hd = `<div class=hd><img src="${LOGO}" style="height:30px;width:auto;margin:0 8px 0 0;display:inline-block;vertical-align:middle"><b>STIE KRAKATAU</b> · LPJ Penerimaan ${esc(jl)} · ${no}</div>`;
   const wf = k => D.wk === 'hari' ? esc(fmtD(k)) : esc(mLabel(k));
   const pct = v => D.total ? Math.round(v.a / D.total * 100) : 0;
   const sec = (title, E, f) => ({
